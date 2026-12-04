@@ -1,0 +1,44 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show repo files
+        run: ls -la
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Unzip project
+        run: |
+          ZIP=$(ls *.zip | head -n 1)
+          echo "Using: $ZIP"
+          unzip -oq "$ZIP"
+          ls -la FastbootUtility
+
+      - name: Accept Android licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build debug APK
+        working-directory: FastbootUtility
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --console=plain --stacktrace 2>&1 | tee ../build-log.txt
+          test -f app/build/outputs/apk/debug/app-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fastboot-utility-apk
+          path: |
+            FastbootUtility/app/build/outputs/apk/debug/app-debug.apk
+            build-log.txt
+            
